@@ -126,7 +126,7 @@ npm run dev
 
 ## RAG 知识问答系统
 
-项目内置了与第 7.1 节流程一一对应的完整 RAG 系统：知识库创建向导、文档解析、段落感知切片、Embedding、向量/关键词混合检索、重排、召回测试、问答工作室、上下文组装、基于证据生成和编号引用。支持 TXT、Markdown、PDF、DOCX、JSON、CSV 与日志文件；上传时按 SHA-256 在同一仓库内查重。后台解析前会再次核对文件内容，发现与上传时不一致就停止处理并提示重新上传。
+支持 TXT、Markdown、PDF、DOCX、JSON、CSV 与日志文件；上传时按 SHA-256 在同一仓库内查重。后台解析前会再次核对文件内容，发现与上传时不一致就停止处理并提示重新上传。
 
 对话链路采用混合 RAG：`ContextAssembler` 会在调用 ChatAgent 前按原始问题检索并注入证据；进入推理循环后，模型仍可把 `rag.search_similar_documents` 当作工具，改写查询、连续补查不同资料，并根据多次工具结果交叉验证答案。
 
@@ -158,36 +158,6 @@ POST /api/rag/{repo_id}/ask
 POST /api/rag/{repo_id}/reindex
 ```
 
-## ChatAgent RAGAS 评测
-
-完整源码包已附带第 15.2 节的 5 条固定评测题和 4 份配套知识文档，不需要另找第 15 章下载包。先在解压后的 `DevFlow-AI` 根目录运行 `python scripts/prepare_eval_data.py --check` 核对文件；后端就绪后，使用后端虚拟环境的 Python 运行 `scripts/prepare_eval_data.py --demo-repo` 导入知识并确认套件 `ready=true`。已有仓库可以改用 `--repo-id <仓库UUID>`。安装、导入、运行和失败排查的完整步骤见 [固定评测集操作说明](docs/datas/README.md)。
-
-启动主应用后打开 `http://127.0.0.1:3000/evals`，选择仓库、固定评测集和 Top-K，再点击“运行固定 RAGAS 评测”。评测会在隔离会话中真实运行生产 ChatAgent 和工具集，收集预检索与 Agent 二次检索证据，然后使用 Ragas 0.4 Collections API 计算 Context Precision、Context Recall、Faithfulness、Answer Relevancy 和 Agent Goal Accuracy。结果会保存评测集 Hash、阈值、逐题工具轨迹、检索证据、硬规则与失败诊断，便于对同一基线做回归。
-
-默认 Judge 复用 `LLM_API_KEY`、`LLM_BASE_URL` 和 `LLM_MODEL`；也可以通过 `.env` 中的 `RAGAS_JUDGE_API_KEY`、`RAGAS_JUDGE_BASE_URL`、`RAGAS_JUDGE_MODEL` 单独配置。课程固定基线位于 `docs/datas/evals/rag_cases.json`，套件列表和加载器会检查用例引用的文档是否已进入当前仓库知识库。它不是外部盲测集；新包附带的题目是针对当前代码整理的回归版本：
-
-```http
-POST /api/evals/rag/run
-Content-Type: application/json
-
-{
-  "repo_id": "<repository-uuid>",
-  "run_judge": true,
-  "top_k": 5,
-  "suite_id": "devflow-real-project-rag-baseline"
-}
-```
-
-提交接口会立即返回 `queued` 状态和 `eval_id`，ChatAgent 与 RAGAS 在后台继续运行。通过 `GET /api/evals/{eval_id}` 轮询 `result.progress`；状态变为 `passed`、`failed`、`error` 或 `no_cases` 时结束。网页会自动轮询，刷新或离开页面不会中断已经提交的任务。
-
-整体通过要求硬规则全部满足，并且五项语义指标都达到 `.env` 中对应的 `RAGAS_*_MIN` 门槛。页面把“执行状态”和“质量状态”分开显示：低分是质量失败；Judge 调用失败或指标缺失是评测不完整，不能伪装成质量结论。
-
-评测失败后可以直接在同一页面继续处理：
-
-- 展开 Case 查看实际回答、参考答案、检索来源、工具轨迹和可执行诊断；
-- 对 Judge 超时或缺失指标点击“仅重试异常评分”，复用已经保存的回答和证据，不重新运行 ChatAgent；
-- 选择两个相同评测集 Hash、Ragas/Judge 配置和 Top-K 的结果做回归对比；
-- 生成 `create_issue` 类型的 ActionDraft，把失败 Case、证据和建议带入人工确认流程，不会直接写入 GitHub。
 
 ## 历史工具结果微压缩
 
