@@ -2,7 +2,6 @@
 
 DevFlow AI 是一个面向 GitHub PR / Issue 研发协作的全栈 AI Agent 项目。系统会连接仓库数据，分析 Issue、PR diff、CI 日志、项目知识库和本地工作区代码，并返回结构化建议与安全的操作草稿。
 
-[查看更新日志](CHANGELOG.md)，了解各版本的修改原因、涉及文件和升级影响。
 
 ## 核心能力
 
